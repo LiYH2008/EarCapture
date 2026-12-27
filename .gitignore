@@ -6,3 +6,5 @@ outputs/
 capdex/
 capclasses/
 *.idsig
+classes/
+dex/
