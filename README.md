@@ -4,8 +4,8 @@
 
 | 版本与下载 | 工作方式 | vivo Y200i 实测情况 |
 | --- | --- | --- |
-| 第一版 [EarTest.apk](https://github.com/LiYH2008/EarCapture/releases/download/v0.1-dual/EarTest.apk) | 普通模式请求通信听筒，另提供可选的 Shizuku 路由模式 | 普通模式已测试，媒体仍走扬声器。Shizuku 模式暂无测试结果 |
-| 第二版 [EarCapture.apk](https://github.com/LiYH2008/EarCapture/releases/download/v0.1-dual/EarCapture.apk) | 捕获内部音频并尝试从听筒回放，无需 Shizuku | **尚未实机测试** |
+| 第一版 [下载 Shizuku 路由版 APK](https://github.com/LiYH2008/EarCapture/releases/download/v0.1-dual/EarTest-Shizuku-Routing.apk) | 普通模式请求通信听筒，另提供可选的 Shizuku 路由模式 | 普通模式已测试，媒体仍走扬声器。Shizuku 模式暂无测试结果 |
+| 第二版 [下载免 Shizuku 内录版 APK](https://github.com/LiYH2008/EarCapture/releases/download/v0.1-dual/EarCapture-NoShizuku-InternalCapture.apk) | 捕获内部音频并尝试从听筒回放，无需 Shizuku | **尚未实机测试** |
 
 > 两版都无法保证完全阻止外放。测试时先降低音量，手机远离耳朵。若损坏的扬声器会发出刺耳杂音，请优先用耳机应急。
 
@@ -48,4 +48,3 @@ Windows PowerShell，JDK 17 或以上，Android SDK Platform 35 和 Build Tools 
 以上命令构建第二版，输出为 outputs/EarCapture.apk。将 ./src/build.ps1 换成 ./route/build.ps1 即可构建第一版，输出为 outputs/EarTest.apk。第一版附带 [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5 的 api、aidl、provider 和 shared 组件，见 [MIT 许可证](route/Shizuku-LICENSE.txt)。脚本在本地生成调试签名，使用不同签名构建的 APK 不能直接覆盖安装。
 
 反馈时请附机型、系统版本、播放器名称及检测提示，无需提供私人音视频。
-
