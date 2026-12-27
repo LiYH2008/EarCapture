@@ -75,7 +75,7 @@ public class Main extends Activity {
      }
      if(remote==null||!remote.isBinderAlive()){
        pending=action;detail.setText("正在连接 Shizuku…");
-       rikka.shizuku.Shizuku.bindUserService(new rikka.shizuku.Shizuku.UserServiceArgs(new ComponentName(this,Policy.class)).daemon(false).processNameSuffix("ear").version(1),conn);
+       rikka.shizuku.Shizuku.bindUserService(new rikka.shizuku.Shizuku.UserServiceArgs(new ComponentName(this,Policy.class)).daemon(false).processNameSuffix("ear").version(2),conn);
        h.postDelayed(()->{if(pending!=0){pending=0;detail.setText("连接超时，请检查 Shizuku");}},8000);return;
      }
      Parcel p=Parcel.obtain(),q=Parcel.obtain();
@@ -88,6 +88,10 @@ public class Main extends Activity {
        java.util.Set<String> next=new java.util.HashSet<>();
        for(int id:q.createIntArray())next.add(String.valueOf(id));
        prefs.edit().putStringSet("ids",next).commit();
+       if(action!=3 && !next.isEmpty()){
+         Bundle args=new Bundle();args.putBinder("policy",remote);
+         startForegroundService(new Intent(this,Route.class).putExtras(args));
+       }
        detail.setText(msg+(next.isEmpty()?"":"\n使用完请点恢复，退出应用不会自动清除。"));
      }finally{p.recycle();q.recycle();}
    }catch(Throwable e){pending=0;detail.setText(e.toString());}
@@ -112,38 +116,94 @@ public class Main extends Activity {
    }).start();
  }
  public static class Route extends Service{
-   AudioManager am; boolean owned;
+
+   AudioManager am;
+   boolean owned;
+   IBinder policy;
+   AudioTrack silence;
+   Handler handler=new Handler(Looper.getMainLooper());
+   int retries,misses;
    public IBinder onBind(Intent i){return null;}
    public int onStartCommand(Intent i,int flags,int id){
-     if("stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
+     if("stop".equals(i.getAction())){finishRoute("已停止");return START_NOT_STICKY;}
+     release();
+     policy=i.getExtras()==null?null:i.getExtras().getBinder("policy");
      NotificationManager nm=getSystemService(NotificationManager.class);
      nm.createNotificationChannel(new NotificationChannel("test","听筒测试",2));
      startForeground(1,new Notification.Builder(this,"test").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
-       .setContentTitle("听筒测试中").setContentText("媒体仍可能外放")
+       .setContentTitle(policy==null?"普通模式 · 路由监测中":"Shizuku · 路由监测中").setOngoing(true)
+       .setContentText(policy==null?"媒体仍可能外放":"点此返回应用恢复默认策略")
        .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE))
-       .addAction(0,"停止并恢复",PendingIntent.getService(this,1,new Intent(this,Route.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build());
+       .addAction(0,policy==null?"停止并恢复":"仅停止监测",PendingIntent.getService(this,1,new Intent(this,Route.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build());
      am=getSystemService(AudioManager.class);
-     try{
-       if(owned)release();
-       if(am.getMode()!=0)status="通信设备正被占用";
-       else{
-         status="未发现可用听筒";
-         for(AudioDeviceInfo d:am.getAvailableCommunicationDevices())if(d.getType()==1){
-           am.setMode(AudioManager.MODE_IN_COMMUNICATION);owned=true;
-           if(am.setCommunicationDevice(d)){status="已提交听筒请求";return START_NOT_STICKY;}
-           status="系统拒绝了请求";break;
-         }
-       }
-     }catch(Exception e){status="请求失败 "+e.getClass().getSimpleName();}
-     release();stopSelf();return START_NOT_STICKY;
+     misses=retries=0;
+     if(policy==null && am.getMode()!=0){finishRoute("通信设备正被占用");return START_NOT_STICKY;}
+     tick.run();
+     return START_NOT_STICKY;
    }
+   void maintainNormal(){
+     int mode=am.getMode();
+     AudioDeviceInfo current=am.getCommunicationDevice();
+     if(mode!=0 && mode!=3){finishRoute("检测到通话，停止监测");return;}
+     if(current!=null && current.getType()!=1 && current.getType()!=2 && current.getType()!=24){
+       finishRoute("外部音频设备已接管");return;
+     }
+     if(owned && mode==3 && current!=null && current.getType()==1 && silence!=null &&
+         silence.getPlayState()==AudioTrack.PLAYSTATE_PLAYING){
+       misses=0;status="通信听筒监测中 · 重试 "+retries;return;
+     }
+     if(++misses>5){finishRoute("连续请求失败，请检查系统音频设置");return;}
+     if(owned)retries++;
+     for(AudioDeviceInfo d:am.getAvailableCommunicationDevices())if(d.getType()==1){
+       am.setMode(AudioManager.MODE_IN_COMMUNICATION);owned=true;
+       if(!am.setCommunicationDevice(d)){status="系统拒绝，正在重试";return;}
+       if(silence==null){
+         // Keep communication playback active without recording or requesting focus.
+         short[] zeros=new short[16000];
+         silence=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder()
+           .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+           .setAudioFormat(new AudioFormat.Builder().setSampleRate(16000).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+           .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setTransferMode(AudioTrack.MODE_STATIC)
+           .setBufferSizeInBytes(zeros.length*2).build();
+         if(silence.write(zeros,0,zeros.length)!=zeros.length || silence.setLoopPoints(0,zeros.length,-1)!=0)
+           throw new IllegalStateException();
+       }
+       silence.setPreferredDevice(d);
+       if(silence.getPlayState()!=AudioTrack.PLAYSTATE_PLAYING)silence.play();
+       status="已请求听筒 · 重试 "+retries;return;
+     }
+     finishRoute("没有可用听筒");
+   }
+   void maintainPolicy() throws RemoteException{
+     if(am.getMode()!=0){status="通信期间暂停策略检查";return;}
+     java.util.Set<String> saved=getSharedPreferences("route",0).getStringSet("ids",new java.util.HashSet<>());
+     if(saved.isEmpty()){finishRoute("没有待维护的策略");return;}
+     Parcel p=Parcel.obtain(),q=Parcel.obtain();
+     try{
+       int[] ids=new int[saved.size()];int k=0;
+       for(String s:saved)ids[k++]=Integer.parseInt(s);
+       p.writeIntArray(ids);
+       if(!policy.transact(4,p,q,0))throw new RemoteException();
+       q.readException();String report=q.readString();
+       if(report.contains("已补发"))retries++;
+       status="Shizuku 监测中 · 补发 "+retries+"\n"+report.trim();
+     }finally{p.recycle();q.recycle();}
+   }
+   Runnable tick=new Runnable(){public void run(){
+     try{
+       if(policy!=null)maintainPolicy();else maintainNormal();
+       if(policy!=null||owned)handler.postDelayed(this,1000);
+     }catch(Exception e){finishRoute("监测停止 "+e.getClass().getSimpleName());}
+   }};
+   void finishRoute(String reason){release();status=reason;stopSelf();}
    void release(){
+     handler.removeCallbacks(tick);policy=null;
+     if(silence!=null){silence.release();silence=null;}
      if(!owned)return;
      try{am.clearCommunicationDevice();}catch(Exception ignored){}
      try{am.setMode(AudioManager.MODE_NORMAL);}catch(Exception ignored){}
      owned=false;
    }
-   public void onDestroy(){if(owned){release();status="已停止";}super.onDestroy();}
+   public void onDestroy(){if(owned||policy!=null)status="已停止";release();super.onDestroy();}
  }
 }
-

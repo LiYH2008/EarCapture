@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.ear.check" android:versionCode="1" android:versionName="0.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.ear.check" android:versionCode="2" android:versionName="0.2">
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -8,8 +8,7 @@
 <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="local.ear.check.shizuku" android:enabled="true" android:exported="true" android:multiprocess="false" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/><meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true"/><activity android:name=".Main" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity>
-<service android:name=".Main$Route" android:foregroundServiceType="specialUse" android:exported="false" android:stopWithTask="true">
+<service android:name=".Main$Route" android:foregroundServiceType="specialUse" android:exported="false" android:stopWithTask="false">
 <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User initiated communication routing test while switching apps"/>
 </service>
 </application></manifest>
-

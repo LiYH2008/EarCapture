@@ -7,7 +7,7 @@ public class Policy extends Binder {
  public Policy(){}
  protected synchronized boolean onTransact(int code,Parcel data,Parcel reply,int flags)throws RemoteException{
    if(code==16777115){System.exit(0);return true;}
-   if(code<1||code>3)return super.onTransact(code,data,reply,flags);
+   if(code<1||code>4)return super.onTransact(code,data,reply,flags);
    long token=Binder.clearCallingIdentity();
    StringBuilder log=new StringBuilder();
    Set<Integer> changed=new LinkedHashSet<>();
@@ -20,7 +20,7 @@ public class Policy extends Binder {
      Object ear=dev.getConstructor(int.class,int.class,String.class).newInstance(2,1,"");
      Method get=api.getMethod("getPreferredDevicesForStrategy",int.class);
      Map<Integer,String> ids=new LinkedHashMap<>();
-     if(code==3){for(int id:changed)ids.put(id,"策略 "+id);}
+     if(code>=3){for(int id:changed)ids.put(id,"策略 "+id);}
      else{
        Class<?> st=Class.forName("android.media.audiopolicy.AudioProductStrategy");
        List<?> all=(List<?>)st.getMethod("getAudioProductStrategies").invoke(null);
@@ -43,7 +43,7 @@ public class Policy extends Binder {
          int rc=(int)api.getMethod("removePreferredDevicesForStrategy",int.class).invoke(svc,id);
          if(rc==0)changed.remove(id);
          log.append(rc==0?"已恢复":"恢复失败 "+rc);
-       }else if(!old.isEmpty())log.append(isEar?"已有听筒偏好":"已有设备偏好，跳过");
+       }else if(code==4 && old.isEmpty()){int rc=(int)api.getMethod("setPreferredDevicesForStrategy",int.class,List.class).invoke(svc,id,Collections.singletonList(ear));log.append(rc==0?"已补发":"失败");}else if(!old.isEmpty())log.append(isEar?"已有听筒偏好":"已有设备偏好，跳过");
        else{
          int rc=(int)api.getMethod("setPreferredDevicesForStrategy",int.class,List.class).invoke(svc,id,Collections.singletonList(ear));
          if(rc==0)changed.add(id);

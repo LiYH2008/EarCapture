@@ -4,12 +4,14 @@
 
 | 版本与下载 | 工作方式 | vivo Y200i 实测情况 |
 | --- | --- | --- |
-| 第一版 [下载 Shizuku 路由版 APK](https://github.com/LiYH2008/EarCapture/releases/download/v0.1-dual/EarTest-Shizuku-Routing.apk) | 普通模式请求通信听筒，另提供可选的 Shizuku 路由模式 | 普通模式已测试，媒体仍走扬声器。Shizuku 模式暂无测试结果 |
+| 第一版 [下载 Shizuku 路由版 APK](https://github.com/LiYH2008/EarCapture/releases/download/route-v0.2/EarTest-Shizuku-Routing-v0.2.apk) | 普通模式请求通信听筒，另提供可选的 Shizuku 路由模式 | 旧版报告回落扬声器，v0.2 后台修复待实测 |
 | 第二版 [下载免 Shizuku 内录版 APK](https://github.com/LiYH2008/EarCapture/releases/download/v0.1-dual/EarCapture-NoShizuku-InternalCapture.apk) | 捕获内部音频并尝试从听筒回放，无需 Shizuku | **尚未实机测试** |
 
 > 两版都无法保证完全阻止外放。测试时先降低音量，手机远离耳朵。若损坏的扬声器会发出刺耳杂音，请优先用耳机应急。
 
-## 第一版 · 听筒测试
+## 第一版 · 听筒测试 v0.2
+
+普通模式使用循环静音通信音轨维持会话。Shizuku 模式每秒检查已设置的策略，偏好被清空时尝试补发。可能增加耗电。划掉最近任务不再主动停止服务。使用后请返回应用点「停止并恢复默认路由」，避免只停止监测而留下策略。
 
 1. 打开「听筒测试」，点击「普通模式 · 请求通信听筒」，再播放短音检查媒体输出。通信输出显示听筒时，媒体仍可能走扬声器。
 2. 若已启动 Shizuku，可先停止普通模式，再选择「仅切换媒体」，授权后再点一次。提交请求后仍需检查实际输出。
